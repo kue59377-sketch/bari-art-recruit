@@ -107,6 +107,12 @@ body.simple #transport{border-bottom:none;height:100%}
 #vkeys input[type=text]{width:100%;box-sizing:border-box;background:#1a1415;color:#f3eeee;border:1px solid #3a3132;padding:6px;border-radius:3px}
 .vnone{color:#6e5557;font-size:12px}
 #vgroups{margin-bottom:18px}
+.vroad .vrow{display:flex;justify-content:space-between;align-items:center;color:#d8cfd0;font-size:13px;margin:6px 0 4px}
+.vroad .vrow b{color:#f3eeee;font-size:16px}
+.vroad input[type=range]{width:100%;accent-color:#e3263a;margin:2px 0 14px;cursor:pointer}
+.vroad .vbtns{display:flex;gap:8px}
+.vroad .vbtns button{flex:1;background:#1a1415;color:#b9a3a5;border:1px solid #3a3132;padding:7px 0;border-radius:3px;cursor:pointer;font:inherit;font-size:13px}
+.vroad .vbtns button.on{border-color:#e3263a;color:#fff}
 </style>
 </head>
 <body>
@@ -821,7 +827,7 @@ function exampleDoc(){doc=newDoc();doc.name="배달 결과창 예시";doc.durati
 const LIST=[
   {sec:"바리 음악사무소 · UI 모션"},
   {f:"메인 화면",tip:"↑ ↓ 메뉴 고르기"},
-  {f:"의뢰 로드맵",tip:"← → 칸 고르기 (상세 창이 따라감)"},
+  {f:"의뢰 로드맵",tip:"← → 칸 고르기 · 오른쪽에서 진행도·난이도 바꾸기"},
   {f:"대화창",tip:"Space·클릭 다음 대사 · A 자동 · Ctrl 스킵 · L 기록"},
   {f:"대사 기록",tip:"줄마다 다시 듣기 · 이 대사로 돌아가기 버튼"},
   {f:"플레이",play:true,tip:"D F J K 또는 Space 노트 치기 · 칠 때마다 판정·콤보가 튐"},
@@ -866,11 +872,13 @@ function setKey(k,v){doc.layers.forEach(l=>{if(l.key===k){l.text=v;}});textCache
 /* ---- 오른쪽: 묶음 켜고 끄기 + 글자 바꾸기 ---- */
 function buildSide(){
   groupsEl.innerHTML="";keysEl.innerHTML="";
+  const gh=groupsEl.previousElementSibling;if(gh){if(!gh.dataset.t)gh.dataset.t=gh.textContent;gh.textContent=(!play&&hook&&hook.side)?"상태 바꿔 보기":gh.dataset.t;}
   if(play){groupsEl.innerHTML='<div class="vnone">플레이 체험은 키로 조작해요</div>';return;}
-  const groups=[...new Set(doc.layers.filter(l=>l.name.includes("#")).map(l=>l.name.split(" ")[0]))];
+  if(hook&&hook.side)hook.side(groupsEl);
+  else{const groups=[...new Set(doc.layers.filter(l=>l.name.includes("#")).map(l=>l.name.split(" ")[0]))];
   if(!groups.length)groupsEl.innerHTML='<div class="vnone">켜고 끄는 묶음 없음</div>';
   groups.forEach(g=>{const lab=document.createElement("label");const on=doc.layers.some(l=>l.name.startsWith(g)&&!l.hidden);
-    lab.innerHTML=`<input type="checkbox" ${on?"checked":""}> ${g}`;lab.querySelector("input").onchange=e=>{setGroup(g,e.target.checked);};groupsEl.appendChild(lab);});
+    lab.innerHTML=`<input type="checkbox" ${on?"checked":""}> ${g}`;lab.querySelector("input").onchange=e=>{setGroup(g,e.target.checked);};groupsEl.appendChild(lab);});}
   const keys=[...new Set(doc.layers.filter(l=>l.key&&l.type==="text").map(l=>l.key))];
   if(!keys.length)keysEl.innerHTML='<div class="vnone">바꿀 글자 없음</div>';
   keys.forEach(k=>{const L=doc.layers.find(l=>l.key===k);const w=document.createElement("label");
@@ -888,18 +896,38 @@ const HOOKS={"결과창":RES,"결과창 A 왼쪽 아래":RES,"결과창 B 가운
     init(){this.i=0;this.apply();},
     apply(){this.M.forEach((m,k)=>{setGroup("선택#"+m,k===this.i);setGroup("안고름#"+m,k!==this.i);});refreshSide();},
     key(e){if(e.key==="ArrowDown"){this.i=(this.i+1)%4;this.apply();return true;}if(e.key==="ArrowUp"){this.i=(this.i+3)%4;this.apply();return true;}}},
-  "의뢰 로드맵":{i:2,init(){this.i=2;},
+  // 로드맵: 묶음 40여 개를 진행도 p · 고른 칸 i · 난이도 세 가지로만 조작
+  // 칸 n: n<p 완료 / n=p 지금 / n>p 잠김 · 길 i: i<p 지난길 / i>=p 남은길 · 칸 중심 x = 220 + 247×(n−1), 상세 창은 3번 칸(714) 기준
+  "의뢰 로드맵":{p:2,i:2,hard:false,
     D:[["REQUEST 01","소리는 나요","“기타는 울리는데, 아무 느낌이 없어요.”","펑크록  ·  132 BPM"],
        ["EPISODE","비 오는 날 사무소","“오늘은 손님 없겠죠?”","사무소 일상"],
        ["REQUEST 02","외출","“딸이 1년째 방 밖으로 안 나와요.”","리퀴드 드럼앤베이스  ·  172 BPM"],
        ["EPISODE","???","2장을 마치면 열려요","—"],["REQUEST 03","면회","2장을 마치면 열려요","팝펑크  ·  160 BPM"],
        ["EPISODE","???","3장을 마치면 열려요","—"],["REQUEST 04","손님","3장을 마치면 열려요","인더스트리얼 브레이크비트  ·  150 BPM"]],
-    apply(){for(let n=1;n<=7;n++)setGroup("고름#"+n,n===this.i+1);
-      const dx=(220+this.i*247)-(220+2*247);
+    vis(pre,v){doc.layers.forEach(l=>{if(l.name.startsWith(pre))l.hidden=!v;});},
+    draw(){bakeCache.clear();textCache.clear();render();},
+    init(){this.p=2;this.i=2;this.hard=false;this.setProgress(this.p,true);this.setDifficulty(false,true);this.select(this.i,true);this.draw();},
+    setProgress(p,quiet){p=Math.max(1,Math.min(7,Math.round(p)));this.p=p;
+      for(let n=1;n<=7;n++){this.vis("완료#"+n,n<p);this.vis("지금#"+n,n===p);this.vis("잠김#"+n,n>p);}
+      for(let i=1;i<=6;i++){this.vis("지난길#"+i,i<p);this.vis("남은길#"+i,i>=p);}
+      if(!quiet)this.draw();},
+    setDifficulty(hard,quiet){this.hard=!!hard;this.vis("난이도#노멀",!this.hard);this.vis("난이도#하드",this.hard);if(!quiet)this.draw();},
+    select(i,quiet){i=Math.max(0,Math.min(6,i));this.i=i;
+      for(let n=1;n<=7;n++)this.vis("고름#"+n,n===i+1);
+      const dx=(220+i*247)-714;
       doc.layers.forEach(l=>{if(l.name.startsWith("상세#")||l.name.startsWith("난이도#"))l.x=orig[l.id].x+dx;});
-      const D=this.D[this.i];setKey("d_no",D[0]);setKey("d_title",D[1]);setKey("d_line",D[2]);setKey("d_song",D[3]);bakeCache.clear();
-      if(T>0.85)restart(0.85);refreshSide();},
-    key(e){if(e.key==="ArrowRight"&&this.i<6){this.i++;this.apply();return true;}if(e.key==="ArrowLeft"&&this.i>0){this.i--;this.apply();return true;}}},
+      const D=this.D[i];["d_no","d_title","d_line","d_song"].forEach((k,j)=>doc.layers.forEach(l=>{if(l.key===k)l.text=D[j];}));
+      if(!quiet){if(T>0.85)restart(0.85);this.draw();}},
+    side(el){const w=document.createElement("div");w.className="vroad";
+      w.innerHTML=`<div class="vrow"><span>진행도 (지금 있는 칸)</span><b>${this.p}</b></div><input type="range" min="1" max="7" step="1" value="${this.p}">
+        <div class="vrow"><span>난이도</span></div><div class="vbtns"><button data-h="0">노멀</button><button data-h="1">하드</button></div>`;
+      const num=w.querySelector("b"),r=w.querySelector("input"),bs=[...w.querySelectorAll("button")];
+      const mark=()=>bs.forEach(b=>b.classList.toggle("on",(b.dataset.h==="1")===this.hard));mark();
+      r.oninput=()=>{this.setProgress(+r.value);num.textContent=this.p;};
+      r.onchange=()=>r.blur(); // 다 끌면 포커스를 빼서 ← → 가 다시 칸 고르기로 가게
+      bs.forEach(b=>b.onclick=()=>{this.setDifficulty(b.dataset.h==="1");mark();b.blur();});
+      el.appendChild(w);},
+    key(e){if(e.key==="ArrowRight"&&this.i<6){this.select(this.i+1);refreshSide();return true;}if(e.key==="ArrowLeft"&&this.i>0){this.select(this.i-1);refreshSide();return true;}}},
   "대화창":{i:0,auto:false,skip:false,log:false,
     S:[["헤피아","바리 소장님, 손님 오셨어요.","이번엔 진짜 손님이에요.","L"],
        ["바리","…문, 열려 있었어?","","R"],
